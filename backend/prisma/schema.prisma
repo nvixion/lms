@@ -1,0 +1,438 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  INTERN
+  MENTOR
+  ADMIN
+  REVIEWER
+}
+
+enum TrackName {
+  UI_UX
+  FRONTEND
+  BACKEND
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  UNDER_REVIEW
+  ACHIEVED
+  REVISION_REQUIRED
+}
+
+enum NotificationType {
+  MENTOR_FEEDBACK
+  REVIEW_UPDATE
+  OVERDUE_ASSESSMENT
+  OVERDUE_MILESTONE
+  UPCOMING_DEADLINE
+}
+
+enum CapstoneStage {
+  PRD_SIGNOFF
+  DESIGN_REVIEW
+  MVP_DEMO
+  MIDPOINT_REVIEW
+  FINAL_DEMO
+}
+
+enum CapstoneReviewStatus {
+  NOT_STARTED
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+}
+
+model User {
+  id             String  @id @default(uuid())
+  email          String  @unique
+  passwordHash   String?
+  fullName       String
+  role           Role    @default(INTERN)
+  isVerified     Boolean @default(false)
+  googleId       String? @unique
+  authProvider   String  @default("LOCAL")
+  bio            String? @db.Text
+  avatarUrl      String? @db.Text
+  skills         Json    @default("[]")
+  portfolioLinks Json    @default("[]")
+
+  cohortId String?
+  cohort   Cohort? @relation(fields: [cohortId], references: [id])
+
+  trackId String?
+  track   Track?  @relation(fields: [trackId], references: [id])
+
+  primaryMentorId String?
+  primaryMentor   User?   @relation("MentorMentees", fields: [primaryMentorId], references: [id])
+  mentees         User[]  @relation("MentorMentees")
+
+  refreshToken               String?   @db.Text
+  passwordResetToken         String?
+  passwordResetExpiresAt     DateTime?
+  emailVerificationToken     String?
+  emailVerificationExpiresAt DateTime?
+
+  lessonProgress             LessonProgress[]
+  milestoneSubmissions       MilestoneSubmission[]     @relation("InternSubmissions")
+  reviewedSubmissions        MilestoneSubmission[]     @relation("ReviewerSubmissions")
+  notifications              Notification[]
+  notificationPreference     NotificationPreference?
+  capstoneReviews            CapstoneReview[]          @relation("CapstoneReviewer")
+  lessonBookmarks            LessonBookmark[]
+  lessonComments             LessonComment[]
+  assessmentAttempts         AssessmentAttempt[]
+  reviewedAssessmentAttempts AssessmentAttempt[]       @relation("AssessmentReviewer")
+  competencyAssessments      CompetencyAssessment[]    @relation("UserCompetencies")
+  assessedCompetencies       CompetencyAssessment[]    @relation("AssessorCompetencies")
+  personalDevelopmentPlans   PersonalDevelopmentPlan[]
+  auditLogs                  AuditLog[]                @relation("UserAuditLogs")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Cohort {
+  id               String            @id @default(uuid())
+  name             String
+  description      String?           @db.Text
+  startDate        DateTime
+  endDate          DateTime
+  isActive         Boolean           @default(true)
+  users            User[]
+  learningPaths    LearningPath[]
+  capstoneProjects CapstoneProject[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Track {
+  id            String         @id @default(uuid())
+  name          TrackName      @unique
+  description   String?        @db.Text
+  isActive      Boolean        @default(true)
+  users         User[]
+  learningPaths LearningPath[]
+  assessments   Assessment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LearningPath {
+  id          String  @id @default(uuid())
+  title       String
+  description String? @db.Text
+
+  trackId String
+  track   Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  cohortId String?
+  cohort   Cohort? @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+
+  modules Module[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Module {
+  id                String    @id @default(uuid())
+  title             String
+  description       String?   @db.Text
+  order             Int
+  durationMins      Int       @default(30)
+  dueDate           DateTime?
+  isLockedByDefault Boolean   @default(false)
+
+  prerequisiteModuleId String?
+  prerequisiteModule   Module?  @relation("ModulePrerequisites", fields: [prerequisiteModuleId], references: [id], onDelete: SetNull)
+  dependentModules     Module[] @relation("ModulePrerequisites")
+
+  learningPathId String
+  learningPath   LearningPath @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
+
+  lessons     Lesson[]
+  milestones  Milestone[]
+  assessments Assessment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Lesson {
+  id             String  @id @default(uuid())
+  title          String
+  content        String? @db.Text
+  resourceUrl    String? @db.Text
+  order          Int
+  durationMins   Int     @default(15)
+  type           String  @default("READING")
+  isPublished    Boolean @default(true)
+  videoUrl       String? @db.Text
+  attachmentUrl  String? @db.Text
+  version        Int     @default(1)
+  versionHistory Json    @default("[]")
+
+  moduleId String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  progress  LessonProgress[]
+  bookmarks LessonBookmark[]
+  comments  LessonComment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LessonProgress {
+  id String @id @default(uuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  completed      Boolean   @default(false)
+  completedAt    DateTime?
+  startedAt      DateTime  @default(now())
+  lastAccessedAt DateTime  @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model Milestone {
+  id             String    @id @default(uuid())
+  title          String
+  description    String?   @db.Text
+  order          Int
+  dueDate        DateTime?
+  rubricCriteria Json      @default("[]")
+
+  moduleId String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  submissions MilestoneSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MilestoneSubmission {
+  id String @id @default(uuid())
+
+  milestoneId String
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  internId String
+  intern   User   @relation("InternSubmissions", fields: [internId], references: [id], onDelete: Cascade)
+
+  artifactUrl String          @db.Text
+  notes       String?         @db.Text
+  version     String          @default("v1.0")
+  status      MilestoneStatus @default(SUBMITTED)
+  score       Float?
+  feedback    String?         @db.Text
+
+  repoUrl       String? @db.Text
+  designUrl     String? @db.Text
+  fileUrl       String? @db.Text
+  signOffStatus String?
+  reviewHistory Json    @default("[]")
+
+  reviewerId String?
+  reviewer   User?   @relation("ReviewerSubmissions", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  submittedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  link      String?          @db.Text
+  isRead    Boolean          @default(false)
+  metadata  Json?
+  createdAt DateTime         @default(now())
+}
+
+model NotificationPreference {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mentorFeedback     Boolean  @default(true)
+  reviewUpdates      Boolean  @default(true)
+  overdueAssessments Boolean  @default(true)
+  overdueMilestones  Boolean  @default(true)
+  upcomingDeadlines  Boolean  @default(true)
+  emailDigest        Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model CapstoneProject {
+  id           String           @id @default(uuid())
+  cohortId     String
+  cohort       Cohort           @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  title        String
+  projectScope String           @db.Text
+  repoUrl      String?          @db.Text
+  figmaUrl     String?          @db.Text
+  liveDemoUrl  String?          @db.Text
+  sprintPlans  Json             @default("[]")
+  deliverables Json             @default("[]")
+  checkpoints  Json             @default("[]")
+  reviews      CapstoneReview[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CapstoneReview {
+  id          String               @id @default(uuid())
+  capstoneId  String
+  capstone    CapstoneProject      @relation(fields: [capstoneId], references: [id], onDelete: Cascade)
+  stage       CapstoneStage
+  status      CapstoneReviewStatus @default(NOT_STARTED)
+  artifactUrl String?              @db.Text
+  notes       String?              @db.Text
+  reviewerId  String?
+  reviewer    User?                @relation("CapstoneReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  feedback    String?              @db.Text
+  score       Float?
+  reviewedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([capstoneId, stage])
+}
+
+model LessonBookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, lessonId])
+}
+
+model LessonComment {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+model Assessment {
+  id                 String              @id @default(uuid())
+  title              String
+  description        String?             @db.Text
+  type               String // 'QUIZ' | 'ASSIGNMENT'
+  trackId            String?
+  track              Track?              @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  moduleId           String?
+  module             Module?             @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  instructions       String?             @db.Text
+  durationMinutes    Int?
+  maxAttempts        Int                 @default(1)
+  dueDate            DateTime?
+  allowLate          Boolean             @default(true)
+  allowResubmit      Boolean             @default(false)
+  questions          Json                @default("[]")
+  rubricCriteria     Json                @default("[]")
+  isPublished        Boolean             @default(true)
+  randomizeQuestions Boolean             @default(false)
+  attempts           AssessmentAttempt[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+}
+
+model AssessmentAttempt {
+  id              String     @id @default(uuid())
+  assessmentId    String
+  assessment      Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptNumber   Int
+  answers         Json       @default("{}")
+  fileUrl         String?    @db.Text
+  notes           String?    @db.Text
+  score           Float?
+  maxScore        Float?
+  isLate          Boolean    @default(false)
+  status          String     @default("SUBMITTED") // 'SUBMITTED' | 'GRADED' | 'CHANGES_REQUESTED'
+  criterionScores Json       @default("[]")
+  mentorFeedback  String?    @db.Text
+  reviewerId      String?
+  reviewer        User?      @relation("AssessmentReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  submittedAt     DateTime   @default(now())
+  gradedAt        DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model CompetencyAssessment {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation("UserCompetencies", fields: [userId], references: [id], onDelete: Cascade)
+  assessorId   String
+  assessor     User     @relation("AssessorCompetencies", fields: [assessorId], references: [id], onDelete: Cascade)
+  periodLabel  String
+  skills       Json     @default("[]")
+  overallScore Float
+  createdAt    DateTime @default(now())
+}
+
+model PersonalDevelopmentPlan {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  targetRole String
+  goals      Json     @default("[]")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation("UserAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // ROLE_CHANGE, GRADE_CHANGE, USER_DELETED, COHORT_DELETED, PERMISSION_UPDATE, SENSITIVE_UPDATE
+  targetType String // USER, COHORT, ASSESSMENT, MILESTONE_SUBMISSION, CAPSTONE_REVIEW
+  targetId   String
+  summary    String   @db.Text
+  metadata   Json?    @default("{}")
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}
