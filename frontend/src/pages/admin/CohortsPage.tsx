@@ -841,7 +841,7 @@ export const CohortsPage: React.FC = () => {
                 <span className="text-gray-400">Default password: Password123!</span>
               </div>
 
-              <div className="border border-gray-200 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
+              <div className="border border-gray-200 rounded-xl overflow-x-auto max-h-56 overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#F8FAFC] border-b border-gray-200 sticky top-0">
                     <tr className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">

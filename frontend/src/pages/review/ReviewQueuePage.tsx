@@ -326,7 +326,7 @@ export const ReviewQueuePage: React.FC = () => {
       </div>
 
       {/* 2. Queue Switcher Tabs */}
-      <div className="flex items-center space-x-2 p-1 bg-gray-100 rounded-xl w-fit">
+      <div className="flex items-center space-x-2 p-1 bg-gray-100 rounded-xl w-fit max-w-full overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab('MILESTONES')}

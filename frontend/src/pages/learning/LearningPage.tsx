@@ -576,7 +576,7 @@ export const LearningPage: React.FC = () => {
       {/* 2. Search & Filter Bar + Tab Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Navigation Tabs */}
-        <div className="flex items-center space-x-1.5 p-1 bg-gray-100/80 rounded-xl border border-gray-200/80 w-fit">
+        <div className="flex items-center space-x-1.5 p-1 bg-gray-100/80 rounded-xl border border-gray-200/80 w-fit max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('roadmap')}

@@ -246,7 +246,7 @@ export const NotificationBell: React.FC = () => {
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-gray-100 rounded-2xl shadow-xl z-50 overflow-hidden animate-fadeIn select-none text-xs">
+        <div className="absolute -right-10 sm:right-0 mt-2 w-[calc(100vw-2rem)] max-w-80 sm:w-96 sm:max-w-none bg-white border border-gray-100 rounded-2xl shadow-xl z-50 overflow-hidden animate-fadeIn select-none text-xs">
           {/* Header */}
           <div className="p-3.5 border-b border-gray-100 bg-[#F8FAFC] flex items-center justify-between">
             <div className="flex items-center space-x-2">

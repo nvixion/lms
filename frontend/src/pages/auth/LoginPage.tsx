@@ -451,7 +451,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#111827] font-sans">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#111827] font-sans overflow-x-hidden">
       {/* 1. Top Header Bar */}
       <header className="h-16 bg-white border-b border-gray-100 px-4 sm:px-10 flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
@@ -503,7 +503,7 @@ export const LoginPage: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 lg:p-10 flex items-center justify-center">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch w-full">
           {/* Left Hero Panel (Soft Lavender-to-Mint Gradient Card) */}
-          <div className="lg:col-span-7 rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-[#F5F3FF] via-[#EDE9FE]/50 to-[#ECFDF5]/60 border border-purple-100/70 shadow-xs flex flex-col justify-between">
+          <div className="lg:col-span-7 min-w-0 rounded-3xl p-5 sm:p-10 bg-gradient-to-br from-[#F5F3FF] via-[#EDE9FE]/50 to-[#ECFDF5]/60 border border-purple-100/70 shadow-xs flex flex-col justify-between">
             <div>
               {/* High-Velocity Immersion Pill */}
               <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/90 border border-purple-200/80 text-purple-900 text-xs font-semibold shadow-2xs mb-5">
@@ -568,18 +568,18 @@ export const LoginPage: React.FC = () => {
               </div>
 
               {/* 3 Stat Mini-Cards */}
-              <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-5">
-                <div className="bg-white rounded-2xl p-4 border border-gray-100 text-center shadow-2xs">
-                  <p className="text-2xl font-black text-[#6D28D9]">4</p>
-                  <p className="text-xs font-medium text-gray-500 mt-0.5">Cohorts Active</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 mt-5">
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-100 text-center shadow-2xs">
+                  <p className="text-xl sm:text-2xl font-black text-[#6D28D9]">4</p>
+                  <p className="text-[11px] sm:text-xs font-medium text-gray-500 mt-0.5">Cohorts Active</p>
                 </div>
-                <div className="bg-white rounded-2xl p-4 border border-gray-100 text-center shadow-2xs">
-                  <p className="text-2xl font-black text-emerald-600">94%</p>
-                  <p className="text-xs font-medium text-gray-500 mt-0.5">Completion Velocity</p>
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-100 text-center shadow-2xs">
+                  <p className="text-xl sm:text-2xl font-black text-emerald-600">94%</p>
+                  <p className="text-[11px] sm:text-xs font-medium text-gray-500 mt-0.5">Completion Velocity</p>
                 </div>
-                <div className="bg-white rounded-2xl p-4 border border-gray-100 text-center shadow-2xs">
-                  <p className="text-2xl font-black text-[#111827]">1:1</p>
-                  <p className="text-xs font-medium text-gray-500 mt-0.5">Lead Mentor Feedback</p>
+                <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-100 text-center shadow-2xs">
+                  <p className="text-xl sm:text-2xl font-black text-[#111827]">1:1</p>
+                  <p className="text-[11px] sm:text-xs font-medium text-gray-500 mt-0.5">Lead Mentor Feedback</p>
                 </div>
               </div>
             </div>
