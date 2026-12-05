@@ -18,6 +18,12 @@ const registerSchema = {
         errorMap: () => ({ message: 'Role must be one of: INTERN, MENTOR, ADMIN, REVIEWER' }),
       })
       .optional(),
+    track: z
+      .enum(['UI_UX', 'FRONTEND', 'BACKEND'], {
+        errorMap: () => ({ message: 'Track must be one of: UI_UX, FRONTEND, BACKEND' }),
+      })
+      .optional(),
+    cohort: z.string().trim().optional(),
   }),
 };
 

@@ -47,6 +47,7 @@ export const LearningPage: React.FC = () => {
 
   // Data states
   const [learningPaths, setLearningPaths] = useState<LearningPath[]>([]);
+  const [selectedPathIndex, setSelectedPathIndex] = useState(0);
   const [progress, setProgress] = useState<ProgressOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -95,17 +96,20 @@ export const LearningPage: React.FC = () => {
         learningService.getMyProgress().catch(() => null),
       ]);
 
-      setLearningPaths(pathsRes);
+      const safePaths = Array.isArray(pathsRes) ? pathsRes : [];
+      setLearningPaths(safePaths);
       setProgress(progressRes);
 
       // Auto-expand active module
-      if (pathsRes.length > 0 && pathsRes[0].modules) {
-        const firstActive = pathsRes[0].modules.find((m) => !m.isCompleted) || pathsRes[0].modules[0];
+      const firstPathModules = Array.isArray(safePaths[0]?.modules) ? safePaths[0].modules : [];
+      const progressModules = Array.isArray(progressRes?.modules) ? progressRes.modules : [];
+      if (firstPathModules.length > 0) {
+        const firstActive = firstPathModules.find((m) => !m.isCompleted) || firstPathModules[0];
         if (firstActive) {
           setExpandedModules({ [firstActive.id]: true });
         }
-      } else if (progressRes?.modules && progressRes.modules.length > 0) {
-        const firstActive = progressRes.modules.find((m) => !m.isCompleted) || progressRes.modules[0];
+      } else if (progressModules.length > 0) {
+        const firstActive = progressModules.find((m) => !m.isCompleted) || progressModules[0];
         if (firstActive) {
           setExpandedModules({ [firstActive.id]: true });
         }
@@ -129,16 +133,19 @@ export const LearningPage: React.FC = () => {
           learningService.getMyProgress().catch(() => null),
         ]);
         if (!isMounted) return;
-        setLearningPaths(pathsRes);
+        const safePaths = Array.isArray(pathsRes) ? pathsRes : [];
+        setLearningPaths(safePaths);
         setProgress(progressRes);
 
-        if (pathsRes.length > 0 && pathsRes[0].modules) {
-          const firstActive = pathsRes[0].modules.find((m) => !m.isCompleted) || pathsRes[0].modules[0];
+        const firstPathModules = Array.isArray(safePaths[0]?.modules) ? safePaths[0].modules : [];
+        const progressModules = Array.isArray(progressRes?.modules) ? progressRes.modules : [];
+        if (firstPathModules.length > 0) {
+          const firstActive = firstPathModules.find((m) => !m.isCompleted) || firstPathModules[0];
           if (firstActive) {
             setExpandedModules({ [firstActive.id]: true });
           }
-        } else if (progressRes?.modules && progressRes.modules.length > 0) {
-          const firstActive = progressRes.modules.find((m) => !m.isCompleted) || progressRes.modules[0];
+        } else if (progressModules.length > 0) {
+          const firstActive = progressModules.find((m) => !m.isCompleted) || progressModules[0];
           if (firstActive) {
             setExpandedModules({ [firstActive.id]: true });
           }
@@ -168,7 +175,7 @@ export const LearningPage: React.FC = () => {
         setIsLoadingBookmarks(true);
         try {
           const res = await learningService.getBookmarksMe();
-          if (isMounted) setBookmarkedLessons(res);
+          if (isMounted) setBookmarkedLessons(Array.isArray(res) ? res : []);
         } catch {
           // If fallback fails, empty list
           if (isMounted) setBookmarkedLessons([]);
@@ -200,7 +207,7 @@ export const LearningPage: React.FC = () => {
       try {
         const results = await learningService.searchLessons(query);
         if (isMounted) {
-          setSearchResults(results);
+          setSearchResults(Array.isArray(results) ? results : []);
         }
       } catch {
         if (isMounted) setSearchResults([]);
@@ -282,18 +289,18 @@ export const LearningPage: React.FC = () => {
       if (updatedProgress) {
         setProgress(updatedProgress);
       }
-    } catch {
+    } catch (err: unknown) {
       // Revert optimistic update on failure
       setLearningPaths((prevPaths) =>
-        prevPaths.map((lp) => ({
+        (Array.isArray(prevPaths) ? prevPaths : []).map((lp) => ({
           ...lp,
-          modules: lp.modules?.map((mod) => {
+          modules: (Array.isArray(lp.modules) ? lp.modules : []).map((mod) => {
             if (mod.id !== lesson.moduleId) return mod;
-            const revertedLessons = mod.lessons?.map((l) =>
+            const revertedLessons = (Array.isArray(mod.lessons) ? mod.lessons : []).map((l) =>
               l.id === lesson.id ? { ...l, isCompleted: !targetState, completed: !targetState } : l
             );
-            const total = revertedLessons?.length || 0;
-            const completed = revertedLessons?.filter((l) => l.isCompleted).length || 0;
+            const total = revertedLessons.length;
+            const completed = revertedLessons.filter((l) => l.isCompleted).length;
             const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
             return {
               ...mod,
@@ -305,8 +312,12 @@ export const LearningPage: React.FC = () => {
           }),
         }))
       );
+      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
       setToast({
-        message: 'Network synchronization error. Please try again.',
+        message:
+          errObj.response?.data?.message ||
+          errObj.message ||
+          'Network synchronization error. Please try again.',
         type: 'info',
       });
     } finally {
@@ -450,8 +461,21 @@ export const LearningPage: React.FC = () => {
     );
   }
 
-  const primaryPath: LearningPath | undefined = learningPaths[0];
-  const allModules: Module[] = primaryPath?.modules || progress?.modules || [];
+  const safePaths = Array.isArray(learningPaths) ? learningPaths : [];
+  const activePathIndex = selectedPathIndex < safePaths.length ? selectedPathIndex : 0;
+  const primaryPath: LearningPath | undefined = safePaths[activePathIndex];
+  const primaryPathModules = Array.isArray(primaryPath?.modules) ? primaryPath.modules : [];
+  const progressModules = Array.isArray(progress?.modules) ? progress.modules : [];
+  const allModules: Module[] =
+    primaryPathModules.length > 0 ? primaryPathModules : progressModules;
+
+  const getTrackTabLabel = (path: LearningPath, index: number): string => {
+    const trackName = path.track?.name;
+    if (trackName === 'UI_UX') return 'UI/UX Design';
+    if (trackName === 'FRONTEND') return 'Frontend';
+    if (trackName === 'BACKEND') return 'Backend';
+    return path.track?.displayName || path.title || `Track ${index + 1}`;
+  };
 
   if (allModules.length === 0) {
     return (
@@ -489,6 +513,35 @@ export const LearningPage: React.FC = () => {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto text-[#111827]">
+      {/* Multi-Track Switcher Tabs (Mentors & Admins / Multi-track cohorts) */}
+      {safePaths.length > 1 && (
+        <div className="flex items-center space-x-2 p-1.5 bg-gray-100/90 rounded-2xl border border-gray-200/80 w-fit max-w-full overflow-x-auto">
+          {safePaths.map((path, idx) => (
+            <button
+              key={path.id || idx}
+              type="button"
+              onClick={() => {
+                setSelectedPathIndex(idx);
+                const targetModules = Array.isArray(path.modules) ? path.modules : [];
+                const firstActive = targetModules.find((m) => !m.isCompleted) || targetModules[0];
+                if (firstActive) {
+                  setExpandedModules({ [firstActive.id]: true });
+                } else {
+                  setExpandedModules({});
+                }
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activePathIndex === idx
+                  ? 'bg-[#6D28D9] text-white shadow-xs'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'
+              }`}
+            >
+              {getTrackTabLabel(path, idx)}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* 1. Hero Progress Summary Card */}
       <div className="relative rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#5B21B6] text-white shadow-md overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-full bg-white/5 transform skew-x-12 pointer-events-none" />
@@ -689,16 +742,23 @@ export const LearningPage: React.FC = () => {
                 Select any lesson to access code walkthroughs, labs, video tutorials, and interactive rubrics.
               </p>
             </div>
-            <span className="text-xs font-semibold text-gray-500 hidden sm:inline">
-              {allModules.length} Modules in Sequence
-            </span>
+            <div className="flex items-center space-x-3">
+              {isMentorOrAdmin && (
+                <Badge variant="submitted" size="md">
+                  Instructor Curriculum View
+                </Badge>
+              )}
+              <span className="text-xs font-semibold text-gray-500 hidden sm:inline">
+                {allModules.length} Modules in Sequence
+              </span>
+            </div>
           </div>
 
           <div className="space-y-3.5">
             {allModules.map((module, idx) => {
               const isExpanded = !!expandedModules[module.id];
-              const moduleLessons = module.lessons || [];
-              const moduleMilestones = module.milestones || [];
+              const moduleLessons = Array.isArray(module.lessons) ? module.lessons : [];
+              const moduleMilestones = Array.isArray(module.milestones) ? module.milestones : [];
               const isCompleted =
                 module.isCompleted ||
                 (moduleLessons.length > 0 && module.completedLessons === moduleLessons.length);
@@ -707,11 +767,10 @@ export const LearningPage: React.FC = () => {
               // Check if prerequisite module is completed
               const isPrerequisiteMet =
                 idx === 0 ||
-                allModules.slice(0, idx).every(
-                  (m) =>
-                    m.isCompleted ||
-                    ((m.lessons?.length || 0) > 0 && m.completedLessons === m.lessons?.length)
-                );
+                allModules.slice(0, idx).every((m) => {
+                  const mLessons = Array.isArray(m.lessons) ? m.lessons : [];
+                  return m.isCompleted || (mLessons.length > 0 && m.completedLessons === mLessons.length);
+                });
 
               const isModuleLocked =
                 module.isUnlocked === false ||
@@ -877,34 +936,36 @@ export const LearningPage: React.FC = () => {
                               }`}
                             >
                               <div className="flex items-center space-x-3 min-w-0">
-                                {/* Completion checkmark button with loading spinner or lock */}
-                                {isLessonLocked ? (
-                                  <button
-                                    type="button"
-                                    disabled={true}
-                                    title="Locked — Complete prerequisite module first"
-                                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed shadow-2xs"
-                                  >
-                                    <Lock className="w-3.5 h-3.5 text-gray-400" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={isToggling}
-                                    onClick={(e) => handleToggleLessonComplete(lesson, e, false)}
-                                    title={isLessonDone ? 'Mark as incomplete' : 'Mark as complete'}
-                                    className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all shrink-0 ${
-                                      isLessonDone
-                                        ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 shadow-2xs'
-                                        : 'border border-gray-300 text-transparent hover:border-[#6D28D9] hover:text-[#6D28D9]'
-                                    } ${isToggling ? 'opacity-70 cursor-wait' : ''}`}
-                                  >
-                                    {isToggling ? (
-                                      <Loader2 className="w-3.5 h-3.5 text-brand-purple animate-spin" />
-                                    ) : (
-                                      <CheckCircle2 className="w-4 h-4 transition-transform active:scale-90" />
-                                    )}
-                                  </button>
+                                {/* Completion checkmark button with loading spinner or lock (hidden for Mentors/Admins) */}
+                                {!isMentorOrAdmin && (
+                                  isLessonLocked ? (
+                                    <button
+                                      type="button"
+                                      disabled={true}
+                                      title="Locked — Complete prerequisite module first"
+                                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed shadow-2xs"
+                                    >
+                                      <Lock className="w-3.5 h-3.5 text-gray-400" />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isToggling}
+                                      onClick={(e) => handleToggleLessonComplete(lesson, e, false)}
+                                      title={isLessonDone ? 'Mark as incomplete' : 'Mark as complete'}
+                                      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all shrink-0 ${
+                                        isLessonDone
+                                          ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 shadow-2xs'
+                                          : 'border border-gray-300 text-transparent hover:border-[#6D28D9] hover:text-[#6D28D9]'
+                                      } ${isToggling ? 'opacity-70 cursor-wait' : ''}`}
+                                    >
+                                      {isToggling ? (
+                                        <Loader2 className="w-3.5 h-3.5 text-brand-purple animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="w-4 h-4 transition-transform active:scale-90" />
+                                      )}
+                                    </button>
+                                  )
                                 )}
 
                                 <div className="min-w-0">
@@ -1125,7 +1186,7 @@ export const LearningPage: React.FC = () => {
 
             <div className="space-y-2">
               {allModules
-                .flatMap((m) => m.lessons || [])
+                .flatMap((m) => (Array.isArray(m.lessons) ? m.lessons : []))
                 .filter((l) => l.isCompleted)
                 .slice(0, 5)
                 .map((lesson) => (
@@ -1152,7 +1213,7 @@ export const LearningPage: React.FC = () => {
                   </div>
                 ))}
 
-              {allModules.flatMap((m) => m.lessons || []).filter((l) => l.isCompleted).length === 0 && (
+              {allModules.flatMap((m) => (Array.isArray(m.lessons) ? m.lessons : [])).filter((l) => l.isCompleted).length === 0 && (
                 <p className="text-xs text-gray-400 italic py-2">
                   No completed lessons logged yet. Complete lessons in your roadmap to populate your velocity stream.
                 </p>

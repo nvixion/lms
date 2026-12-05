@@ -284,10 +284,14 @@ export const LessonDetailsPage: React.FC = () => {
       setSiblingLessons((prev) =>
         prev.map((l) => (l.id === lessonId ? { ...l, isCompleted: res.isCompleted } : l))
       );
-    } catch {
+    } catch (err: unknown) {
       setIsCompleted(!targetState);
+      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
       setToast({
-        message: 'Failed to synchronize with server. Please try again.',
+        message:
+          errObj.response?.data?.message ||
+          errObj.message ||
+          'Failed to synchronize with server. Please try again.',
         type: 'info',
       });
     } finally {
@@ -547,31 +551,37 @@ export const LessonDetailsPage: React.FC = () => {
 
           {/* Quick Mark Complete Button */}
           <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-3 shrink-0">
-            <Button
-              variant={isLocked ? 'outline' : isCompleted ? 'secondary' : 'primary'}
-              size="md"
-              isLoading={isCompleting}
-              disabled={isLocked || isCompleting}
-              onClick={handleToggleComplete}
-              leftIcon={
-                isLocked ? (
-                  <Lock className="w-4 h-4 text-gray-400" />
-                ) : isCompleted ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-white" />
-                )
-              }
-              className={
-                isLocked
-                  ? 'cursor-not-allowed bg-gray-100 text-gray-400 border-gray-300 hover:bg-gray-100'
-                  : isCompleted
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                  : ''
-              }
-            >
-              {isLocked ? 'Locked (Prerequisite Required)' : isCompleted ? 'Completed ✓' : 'Mark as Completed'}
-            </Button>
+            {isMentorOrAdmin ? (
+              <Badge variant="submitted" size="md">
+                Instructor Curriculum View
+              </Badge>
+            ) : (
+              <Button
+                variant={isLocked ? 'outline' : isCompleted ? 'secondary' : 'primary'}
+                size="md"
+                isLoading={isCompleting}
+                disabled={isLocked || isCompleting}
+                onClick={handleToggleComplete}
+                leftIcon={
+                  isLocked ? (
+                    <Lock className="w-4 h-4 text-gray-400" />
+                  ) : isCompleted ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-white" />
+                  )
+                }
+                className={
+                  isLocked
+                    ? 'cursor-not-allowed bg-gray-100 text-gray-400 border-gray-300 hover:bg-gray-100'
+                    : isCompleted
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                    : ''
+                }
+              >
+                {isLocked ? 'Locked (Prerequisite Required)' : isCompleted ? 'Completed ✓' : 'Mark as Completed'}
+              </Button>
+            )}
 
             {/* Module progress mini indicator */}
             <div className="w-48 text-right space-y-1">
@@ -866,27 +876,33 @@ export const LessonDetailsPage: React.FC = () => {
         </div>
 
         <div>
-          <Button
-            variant={isLocked ? 'outline' : isCompleted ? 'secondary' : 'primary'}
-            size="md"
-            isLoading={isCompleting}
-            disabled={isLocked || isCompleting}
-            onClick={handleToggleComplete}
-            leftIcon={
-              isLocked ? (
-                <Lock className="w-4 h-4 text-gray-400" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4" />
-              )
-            }
-            className={
-              isLocked
-                ? 'cursor-not-allowed bg-gray-100 text-gray-400 border-gray-300'
-                : ''
-            }
-          >
-            {isLocked ? 'Locked (Prerequisite Required)' : isCompleted ? 'Completed ✓' : 'Mark Lesson Complete'}
-          </Button>
+          {isMentorOrAdmin ? (
+            <Badge variant="submitted" size="md">
+              Instructor Curriculum View
+            </Badge>
+          ) : (
+            <Button
+              variant={isLocked ? 'outline' : isCompleted ? 'secondary' : 'primary'}
+              size="md"
+              isLoading={isCompleting}
+              disabled={isLocked || isCompleting}
+              onClick={handleToggleComplete}
+              leftIcon={
+                isLocked ? (
+                  <Lock className="w-4 h-4 text-gray-400" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )
+              }
+              className={
+                isLocked
+                  ? 'cursor-not-allowed bg-gray-100 text-gray-400 border-gray-300'
+                  : ''
+              }
+            >
+              {isLocked ? 'Locked (Prerequisite Required)' : isCompleted ? 'Completed ✓' : 'Mark Lesson Complete'}
+            </Button>
+          )}
         </div>
 
         <div>

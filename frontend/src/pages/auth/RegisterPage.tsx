@@ -74,7 +74,7 @@ export const RegisterPage: React.FC = () => {
       email: email.trim(),
       password,
       role,
-      track: selectedTrack,
+      track: role === 'INTERN' || role === 'MENTOR' ? selectedTrack : undefined,
       cohort: '2025 Summer Sprint',
     };
 
@@ -463,7 +463,7 @@ export const RegisterPage: React.FC = () => {
                 </div>
 
                 {/* 5. Learning Track Selection */}
-                {role === 'INTERN' && (
+                {(role === 'INTERN' || role === 'MENTOR') && (
                   <div>
                     <label className="block font-bold text-gray-800 mb-1.5">
                       Select Learning Track &amp; Specialization

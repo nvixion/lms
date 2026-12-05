@@ -28,7 +28,7 @@ const sanitizeUser = (user) => {
 // @access  Public
 const register = async (req, res, next) => {
   try {
-    const { email, password, fullName, role } = req.body;
+    const { email, password, fullName, role, track, cohort } = req.body;
 
     const normalizedEmail = email.toLowerCase().trim();
 
@@ -40,6 +40,26 @@ const register = async (req, res, next) => {
       throw new AppError('A user with this email already exists.', 409, [
         { field: 'email', message: 'Email is already taken.' },
       ]);
+    }
+
+    let trackId = null;
+    if (track) {
+      const trackRecord = await prisma.track.findUnique({
+        where: { name: track },
+      });
+      if (trackRecord) {
+        trackId = trackRecord.id;
+      }
+    }
+
+    let cohortId = null;
+    if (cohort) {
+      const cohortRecord = await prisma.cohort.findFirst({
+        where: { name: cohort },
+      });
+      if (cohortRecord) {
+        cohortId = cohortRecord.id;
+      }
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -55,8 +75,14 @@ const register = async (req, res, next) => {
         passwordHash,
         fullName: fullName.trim(),
         role: role || 'INTERN',
+        trackId,
+        cohortId,
         emailVerificationToken: verificationToken,
         emailVerificationExpiresAt: verificationExpiresAt,
+      },
+      include: {
+        cohort: true,
+        track: true,
       },
     });
 

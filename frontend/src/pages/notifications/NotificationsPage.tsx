@@ -456,10 +456,10 @@ export const NotificationsPage: React.FC = () => {
             <Card className="p-10">
               <EmptyState
                 icon={<Sparkles className="w-6 h-6" />}
-                title="No notifications in this filter"
+                title={activeTab === 'ALL' ? 'No alerts yet' : 'No notifications in this filter'}
                 description="You are completely up to date with your curriculum and mentor milestone reviews."
-                actionLabel="View All Alerts"
-                onAction={() => setActiveTab('ALL')}
+                actionLabel={activeTab !== 'ALL' ? 'View All Alerts' : 'Refresh Alerts'}
+                onAction={activeTab !== 'ALL' ? () => setActiveTab('ALL') : () => void loadData()}
               />
             </Card>
           ) : (
