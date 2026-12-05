@@ -23,13 +23,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleMobileMenu }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const displayName = user?.fullName || 'Ayooluwa Emmanuel';
+  const displayName = user?.fullName || 'Academy Member';
   const roleName = user?.role || 'INTERN';
+  const isStaff = roleName === 'MENTOR' || roleName === 'ADMIN' || roleName === 'REVIEWER';
+
+  const formatTrackLabel = (name?: string) => {
+    if (name === 'UI_UX') return 'UI/UX Product Design';
+    if (name === 'FRONTEND') return 'Frontend Engineering';
+    if (name === 'BACKEND') return 'Backend Systems';
+    return name;
+  };
 
   const trackDisplay = (() => {
-    if (!user?.track) return 'UI / UX Product Design';
-    if (typeof user.track === 'object') return user.track.displayName || user.track.name;
-    return user.track;
+    if (typeof user?.track === 'object' && user.track) {
+      return user.track.displayName || formatTrackLabel(user.track.name) || roleName;
+    }
+    if (typeof user?.track === 'string' && user.track) {
+      return formatTrackLabel(user.track) || user.track;
+    }
+    return roleName;
   })();
 
   const initials = displayName
@@ -145,14 +157,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleMobileMenu }) => {
                   <UserIcon className="w-4 h-4 text-gray-400" />
                   <span>View Full Profile</span>
                 </Link>
-                <Link
-                  to="/milestones"
-                  onClick={() => setIsDropdownOpen(false)}
-                  className="flex items-center space-x-2.5 px-4 py-2 text-gray-700 hover:bg-[#F8FAFC] hover:text-[#6D28D9] transition-colors"
-                >
-                  <GraduationCap className="w-4 h-4 text-gray-400" />
-                  <span>My Deliverables</span>
-                </Link>
+                {isStaff ? (
+                  <Link
+                    to="/reviewer"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="flex items-center space-x-2.5 px-4 py-2 text-gray-700 hover:bg-[#F8FAFC] hover:text-[#6D28D9] transition-colors"
+                  >
+                    <GraduationCap className="w-4 h-4 text-gray-400" />
+                    <span>Review Queue</span>
+                  </Link>
+                ) : (
+                  <Link
+                    to="/milestones"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="flex items-center space-x-2.5 px-4 py-2 text-gray-700 hover:bg-[#F8FAFC] hover:text-[#6D28D9] transition-colors"
+                  >
+                    <GraduationCap className="w-4 h-4 text-gray-400" />
+                    <span>My Deliverables</span>
+                  </Link>
+                )}
               </div>
 
               <div className="border-t border-gray-100 pt-1">

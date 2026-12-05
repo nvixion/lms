@@ -354,6 +354,15 @@ const listLearningPaths = async (req, res, next) => {
       }
     }
 
+    // Scope curriculum paths to the user's selected track for Interns and Mentors
+    if (
+      !targetTrackId &&
+      (req.user?.role === 'INTERN' || req.user?.role === 'MENTOR') &&
+      req.user?.trackId
+    ) {
+      targetTrackId = req.user.trackId;
+    }
+
     if (targetTrackId) where.trackId = targetTrackId;
     if (cohortId) where.cohortId = cohortId;
 

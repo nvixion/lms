@@ -462,8 +462,28 @@ export const LearningPage: React.FC = () => {
   }
 
   const safePaths = Array.isArray(learningPaths) ? learningPaths : [];
-  const activePathIndex = selectedPathIndex < safePaths.length ? selectedPathIndex : 0;
-  const primaryPath: LearningPath | undefined = safePaths[activePathIndex];
+  const userTrackId =
+    user?.trackId || (typeof user?.track === 'object' ? user.track?.id : undefined);
+  const userTrackName =
+    typeof user?.track === 'object'
+      ? user.track?.name
+      : typeof user?.track === 'string'
+      ? user.track
+      : undefined;
+  const isTrackScopedUser =
+    (user?.role === 'INTERN' || user?.role === 'MENTOR') &&
+    Boolean(userTrackId || userTrackName);
+
+  const scopedPaths = isTrackScopedUser
+    ? safePaths.filter((p) => {
+        if (userTrackId && p.trackId === userTrackId) return true;
+        if (userTrackName && p.track?.name === userTrackName) return true;
+        return false;
+      })
+    : safePaths;
+
+  const activePathIndex = selectedPathIndex < scopedPaths.length ? selectedPathIndex : 0;
+  const primaryPath: LearningPath | undefined = scopedPaths[activePathIndex];
   const primaryPathModules = Array.isArray(primaryPath?.modules) ? primaryPath.modules : [];
   const progressModules = Array.isArray(progress?.modules) ? progress.modules : [];
   const allModules: Module[] =
@@ -513,10 +533,10 @@ export const LearningPage: React.FC = () => {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto text-[#111827]">
-      {/* Multi-Track Switcher Tabs (Mentors & Admins / Multi-track cohorts) */}
-      {safePaths.length > 1 && (
+      {/* Multi-Track Switcher Tabs (Admins or users without an assigned track) */}
+      {scopedPaths.length > 1 && (user?.role === 'ADMIN' || !userTrackId) && (
         <div className="flex items-center space-x-2 p-1.5 bg-gray-100/90 rounded-2xl border border-gray-200/80 w-fit max-w-full overflow-x-auto">
-          {safePaths.map((path, idx) => (
+          {scopedPaths.map((path, idx) => (
             <button
               key={path.id || idx}
               type="button"
@@ -576,8 +596,8 @@ export const LearningPage: React.FC = () => {
                     setNewLessonModuleId(allModules[0]?.id || '');
                     setIsCreateModalOpen(true);
                   }}
-                  className="bg-purple-900/40 text-white border-purple-300/40 hover:bg-purple-900/60 shadow-sm"
-                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  className="!text-white bg-white/15 hover:bg-white/25 border border-white/30 backdrop-blur-xs shadow-sm"
+                  leftIcon={<Plus className="w-3.5 h-3.5 text-white" />}
                 >
                   Create Lesson
                 </Button>

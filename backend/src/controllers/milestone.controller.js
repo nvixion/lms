@@ -253,10 +253,44 @@ const submitMilestone = async (req, res, next) => {
           select: { id: true, title: true, rubricCriteria: true },
         },
         intern: {
-          select: { id: true, fullName: true, email: true },
+          select: { id: true, fullName: true, email: true, primaryMentorId: true, trackId: true },
         },
       },
     });
+
+    // Notify assigned primary mentor (or track mentors) of new milestone submission
+    const recipientIds = new Set();
+    if (submission.intern?.primaryMentorId) {
+      recipientIds.add(submission.intern.primaryMentorId);
+    } else {
+      const mentorWhere = {
+        role: 'MENTOR',
+        ...(submission.intern?.trackId ? { trackId: submission.intern.trackId } : {}),
+      };
+      const mentors = await prisma.user.findMany({
+        where: mentorWhere,
+        select: { id: true },
+        take: 5,
+      });
+      mentors.forEach((m) => recipientIds.add(m.id));
+    }
+
+    await Promise.all(
+      Array.from(recipientIds).map((mentorId) =>
+        createNotification({
+          userId: mentorId,
+          type: 'REVIEW_UPDATE',
+          title: `New Milestone Submission: ${submission.milestone.title}`,
+          message: `${submission.intern.fullName} submitted deliverable v${submission.version} for "${submission.milestone.title}".`,
+          link: '/reviewer',
+          metadata: {
+            milestoneId: submission.milestoneId,
+            submissionId: submission.id,
+            internId: submission.internId,
+          },
+        })
+      )
+    );
 
     res.status(201).json({
       success: true,

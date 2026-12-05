@@ -3,11 +3,44 @@ const bcrypt = require('bcryptjs');
 const { prisma } = require('../config/db');
 const AppError = require('../utils/AppError');
 const { logAudit } = require('../services/audit.service');
+const { createNotification } = require('../services/notification.service');
 const {
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
 } = require('../utils/jwt.utils');
+
+const sendWelcomeNotification = async (user) => {
+  if (!user?.id) return;
+  const trackLabels = {
+    UI_UX: 'UI/UX Product Design',
+    FRONTEND: 'Frontend Engineering',
+    BACKEND: 'Backend Systems',
+  };
+  const trackName = user.track?.name;
+  const trackSuffix = trackName ? ` — ${trackLabels[trackName] || trackName} Track` : '';
+  const roleLabel =
+    user.role === 'MENTOR'
+      ? 'Mentor'
+      : user.role === 'REVIEWER'
+      ? 'Reviewer'
+      : user.role === 'ADMIN'
+      ? 'Administrator'
+      : 'Fellow';
+
+  await createNotification({
+    userId: user.id,
+    type: 'REVIEW_UPDATE',
+    title: `Welcome to nviXion Academy${trackSuffix}`,
+    message: `Your ${roleLabel} workspace is ready. Explore your curriculum roadmap, deliverables, and cohort schedule to get started.`,
+    link: user.role === 'REVIEWER' ? '/reviewer' : '/learning',
+    metadata: {
+      event: 'WELCOME_ONBOARDING',
+      role: user.role,
+      track: trackName || null,
+    },
+  });
+};
 
 const sanitizeUser = (user) => {
   if (!user) return null;
@@ -93,6 +126,8 @@ const register = async (req, res, next) => {
       where: { id: newUser.id },
       data: { refreshToken },
     });
+
+    await sendWelcomeNotification(newUser);
 
     res.status(201).json({
       success: true,
@@ -632,6 +667,8 @@ const googleAuth = async (req, res, next) => {
         metadata: { googleId: payload.googleId, authProvider: 'GOOGLE' },
         ipAddress: req.ip,
       });
+
+      await sendWelcomeNotification(user);
     }
 
     const accessToken = generateAccessToken(user);

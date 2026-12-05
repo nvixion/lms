@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { Card, Button, Badge } from '../../components/common';
 import {
@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { userService } from '../../services/user.service';
+import { learningService, milestoneService, assessmentService } from '../../services';
 
 const GithubIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={`${className} fill-current`} viewBox="0 0 24 24">
@@ -65,12 +66,67 @@ export const ProfilePage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  const isMentorOrAdmin = user?.role === 'MENTOR' || user?.role === 'ADMIN';
+  const isReviewer = user?.role === 'REVIEWER';
+  const isStaff = isMentorOrAdmin || isReviewer;
+
+  // Live metrics state
+  const [lessonsDone, setLessonsDone] = useState<number>(0);
+  const [lessonsTotal, setLessonsTotal] = useState<number>(0);
+  const [progressPct, setProgressPct] = useState<number>(0);
+  const [milestonesDone, setMilestonesDone] = useState<number>(0);
+  const [milestonesTotal, setMilestonesTotal] = useState<number>(0);
+  const [pendingMilestoneReviews, setPendingMilestoneReviews] = useState<number>(0);
+  const [pendingAssessmentReviews, setPendingAssessmentReviews] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadMetrics = async () => {
+      if (isStaff) {
+        const [mQueue, aQueue] = await Promise.all([
+          milestoneService.getSubmissionsQueue().catch(() => []),
+          assessmentService.getSubmissionsQueue().catch(() => []),
+        ]);
+        if (!isMounted) return;
+        setPendingMilestoneReviews(Array.isArray(mQueue) ? mQueue.length : 0);
+        setPendingAssessmentReviews(Array.isArray(aQueue) ? aQueue.length : 0);
+      } else {
+        const [prog, milestones] = await Promise.all([
+          learningService.getMyProgress().catch(() => null),
+          milestoneService.getMilestones().catch(() => []),
+        ]);
+        if (!isMounted) return;
+        if (prog) {
+          setLessonsDone(prog.completedLessons || 0);
+          setLessonsTotal(prog.totalLessons || 0);
+          setProgressPct(prog.progressPercentage || 0);
+        }
+        const safeMilestones = Array.isArray(milestones) ? milestones : [];
+        setMilestonesTotal(safeMilestones.length);
+        setMilestonesDone(
+          safeMilestones.filter((m) => m.status === 'ACHIEVED' || m.completed).length
+        );
+      }
+    };
+    void loadMetrics();
+    return () => {
+      isMounted = false;
+    };
+  }, [isStaff]);
+
+  const formatTrackLabel = (name?: string) => {
+    if (name === 'UI_UX') return 'UI/UX Product Design';
+    if (name === 'FRONTEND') return 'Frontend Engineering';
+    if (name === 'BACKEND') return 'Backend Systems';
+    return name;
+  };
+
   const trackDisplay = (() => {
-    if (!user?.track) return 'Frontend Engineering & Concurrency';
+    if (!user?.track) return user?.role || 'Academy Member';
     if (typeof user.track === 'object') {
-      return user.track.displayName || user.track.name;
+      return user.track.displayName || formatTrackLabel(user.track.name) || user?.role || 'Academy Member';
     }
-    return user.track;
+    return formatTrackLabel(user.track) || user.track;
   })();
 
   const cohortDisplay = (() => {
@@ -88,7 +144,7 @@ export const ProfilePage: React.FC = () => {
     if (typeof user?.primaryMentor === 'string') {
       return user.primaryMentor;
     }
-    return 'Marcus Vance (Principal Eng)';
+    return 'Unassigned';
   })();
 
   const handleAddSkill = () => {
@@ -173,18 +229,28 @@ export const ProfilePage: React.FC = () => {
                     {user?.fullName || 'Elena Rostova'}
                   </h1>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-purple/10 text-brand-purple border border-brand-purple/20">
-                    Verified Fellow
+                    {user?.role === 'MENTOR'
+                      ? 'Principal Mentor'
+                      : user?.role === 'ADMIN'
+                      ? 'Academy Admin'
+                      : user?.role === 'REVIEWER'
+                      ? 'Defense Reviewer'
+                      : 'Verified Fellow'}
                   </span>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Top 4% Velocity
+                    {user?.isVerified ? 'Verified Account' : 'Pending Verification'}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold text-brand-neutral-dark/80">{trackDisplay}</span>
                   <span>•</span>
                   <span>{cohortDisplay}</span>
-                  <span>•</span>
-                  <span className="font-mono text-gray-400">NX-2025-DEV-084</span>
+                  {user?.email && (
+                    <>
+                      <span>•</span>
+                      <span className="font-mono text-gray-400">{user.email}</span>
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -203,47 +269,81 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Figma 69:1520: Quick Metrics Telemetry Ribbon */}
-          <div className="mt-6 pt-5 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
-            <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Cohort Standing
-              </p>
-              <p className="text-base sm:text-lg font-extrabold text-brand-neutral-dark mt-0.5">
-                Rank #3 <span className="text-xs font-normal text-gray-400">/ 114</span>
-              </p>
+          {/* Quick Metrics Telemetry Ribbon */}
+          {isStaff ? (
+            <div className="mt-6 pt-5 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Assigned Track
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-brand-neutral-dark mt-0.5 truncate">
+                  {trackDisplay}
+                </p>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Pending Milestone Reviews
+                </p>
+                <p className="text-base sm:text-lg font-extrabold text-brand-purple mt-0.5">
+                  {pendingMilestoneReviews}
+                </p>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Pending Assessment Reviews
+                </p>
+                <p className="text-base sm:text-lg font-extrabold text-emerald-600 mt-0.5">
+                  {pendingAssessmentReviews}
+                </p>
+              </div>
+              <div className="bg-gradient-to-br from-purple-50 to-indigo-50/40 rounded-xl p-3 border border-purple-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand-purple">
+                  Active Cohort
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-brand-neutral-dark mt-0.5 truncate">
+                  {cohortDisplay}
+                </p>
+              </div>
             </div>
-            <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Milestones Completed
-              </p>
-              <p className="text-base sm:text-lg font-extrabold text-brand-neutral-dark mt-0.5">
-                12 <span className="text-xs font-normal text-gray-400">/ 14 Total</span>
-              </p>
+          ) : (
+            <div className="mt-6 pt-5 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Lessons Completed
+                </p>
+                <p className="text-base sm:text-lg font-extrabold text-brand-neutral-dark mt-0.5">
+                  {lessonsDone}{' '}
+                  <span className="text-xs font-normal text-gray-400">/ {lessonsTotal} Total</span>
+                </p>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Milestones Achieved
+                </p>
+                <p className="text-base sm:text-lg font-extrabold text-brand-neutral-dark mt-0.5">
+                  {milestonesDone}{' '}
+                  <span className="text-xs font-normal text-gray-400">/ {milestonesTotal} Total</span>
+                </p>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Track Mastery
+                </p>
+                <p className="text-base sm:text-lg font-extrabold text-brand-purple mt-0.5">
+                  {progressPct}%
+                </p>
+              </div>
+              <div className="bg-gradient-to-br from-purple-50 to-indigo-50/40 rounded-xl p-3 border border-purple-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand-purple">
+                  Cohort Track
+                </p>
+                <p className="text-sm sm:text-base font-extrabold text-brand-neutral-dark mt-0.5 flex items-center truncate">
+                  <TrendingUp className="w-4 h-4 mr-1 text-emerald-600 shrink-0" />
+                  <span className="truncate">{trackDisplay}</span>
+                </p>
+              </div>
             </div>
-            <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Rubric Mastery
-              </p>
-              <p className="text-base sm:text-lg font-extrabold text-brand-purple mt-0.5">98.4%</p>
-            </div>
-            <div className="bg-gray-50/80 rounded-xl p-3 border border-gray-100">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Avg Code Turnaround
-              </p>
-              <p className="text-base sm:text-lg font-extrabold text-emerald-600 mt-0.5">4.2h</p>
-            </div>
-            <div className="col-span-2 sm:col-span-4 lg:col-span-1 bg-gradient-to-br from-purple-50 to-indigo-50/40 rounded-xl p-3 border border-purple-100">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-brand-purple">
-                Sprint Pace Velocity
-              </p>
-              <p className="text-base sm:text-lg font-extrabold text-brand-neutral-dark mt-0.5 flex items-center">
-                <TrendingUp className="w-4 h-4 mr-1 text-emerald-600" />
-                +18.5%
-              </p>
-              <p className="text-[10px] text-gray-500">above cohort baseline</p>
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -284,20 +384,22 @@ export const ProfilePage: React.FC = () => {
                 </p>
               </div>
 
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                  Mentor Assignment
-                </p>
-                <div className="flex items-center justify-between mt-0.5">
-                  <span className="text-sm font-semibold text-brand-neutral-dark flex items-center">
-                    <Shield className="w-4 h-4 mr-1.5 text-brand-purple shrink-0" />
-                    {mentorName}
-                  </span>
-                  <Badge variant="achieved" size="sm">
-                    Assigned Lead
-                  </Badge>
+              {!isStaff && (
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    Mentor Assignment
+                  </p>
+                  <div className="flex items-center justify-between mt-0.5">
+                    <span className="text-sm font-semibold text-brand-neutral-dark flex items-center">
+                      <Shield className="w-4 h-4 mr-1.5 text-brand-purple shrink-0" />
+                      {mentorName}
+                    </span>
+                    <Badge variant="achieved" size="sm">
+                      Assigned Lead
+                    </Badge>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </Card>
 
