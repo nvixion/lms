@@ -10,36 +10,62 @@ const {
   verifyRefreshToken,
 } = require('../utils/jwt.utils');
 
-const sendWelcomeNotification = async (user) => {
-  if (!user?.id) return;
-  const trackLabels = {
-    UI_UX: 'UI/UX Product Design',
-    FRONTEND: 'Frontend Engineering',
-    BACKEND: 'Backend Systems',
-  };
-  const trackName = user.track?.name;
-  const trackSuffix = trackName ? ` — ${trackLabels[trackName] || trackName} Track` : '';
-  const roleLabel =
-    user.role === 'MENTOR'
-      ? 'Mentor'
-      : user.role === 'REVIEWER'
-      ? 'Reviewer'
-      : user.role === 'ADMIN'
-      ? 'Administrator'
-      : 'Fellow';
+const TRACK_DESCRIPTIONS = {
+  UI_UX: 'UI/UX Product Design, Design Systems & Tokens',
+  FRONTEND: 'Frontend Engineering with React, TypeScript & CI',
+  BACKEND: 'Backend Systems, Distributed APIs & Databases',
+};
 
-  await createNotification({
-    userId: user.id,
-    type: 'REVIEW_UPDATE',
-    title: `Welcome to nviXion Academy${trackSuffix}`,
-    message: `Your ${roleLabel} workspace is ready. Explore your curriculum roadmap, deliverables, and cohort schedule to get started.`,
-    link: user.role === 'REVIEWER' ? '/reviewer' : '/learning',
-    metadata: {
-      event: 'WELCOME_ONBOARDING',
-      role: user.role,
-      track: trackName || null,
+const resolveOrCreateTrackId = async (trackCode) => {
+  if (!trackCode) return null;
+  const normalized = String(trackCode).trim().toUpperCase();
+  if (!['UI_UX', 'FRONTEND', 'BACKEND'].includes(normalized)) return null;
+  const trackRecord = await prisma.track.upsert({
+    where: { name: normalized },
+    update: {},
+    create: {
+      name: normalized,
+      description: TRACK_DESCRIPTIONS[normalized] || normalized,
+      isActive: true,
     },
   });
+  return trackRecord.id;
+};
+
+const sendWelcomeNotification = async (user) => {
+  if (!user?.id) return;
+  try {
+    const trackLabels = {
+      UI_UX: 'UI/UX Product Design',
+      FRONTEND: 'Frontend Engineering',
+      BACKEND: 'Backend Systems',
+    };
+    const trackName = user.track?.name;
+    const trackSuffix = trackName ? ` — ${trackLabels[trackName] || trackName} Track` : '';
+    const roleLabel =
+      user.role === 'MENTOR'
+        ? 'Mentor'
+        : user.role === 'REVIEWER'
+        ? 'Reviewer'
+        : user.role === 'ADMIN'
+        ? 'Administrator'
+        : 'Fellow';
+
+    await createNotification({
+      userId: user.id,
+      type: 'REVIEW_UPDATE',
+      title: `Welcome to nviXion Academy${trackSuffix}!`,
+      message: `Your ${roleLabel} workspace is ready. Explore your curriculum roadmap, deliverables, and cohort schedule to get started.`,
+      link: user.role === 'REVIEWER' ? '/reviewer' : '/learning',
+      metadata: {
+        event: 'WELCOME_ONBOARDING',
+        role: user.role,
+        track: trackName || null,
+      },
+    });
+  } catch (err) {
+    console.error('Failed to send welcome notification:', err.message);
+  }
 };
 
 const sanitizeUser = (user) => {
@@ -75,15 +101,7 @@ const register = async (req, res, next) => {
       ]);
     }
 
-    let trackId = null;
-    if (track) {
-      const trackRecord = await prisma.track.findUnique({
-        where: { name: track },
-      });
-      if (trackRecord) {
-        trackId = trackRecord.id;
-      }
-    }
+    const trackId = await resolveOrCreateTrackId(track);
 
     let cohortId = null;
     if (cohort) {
@@ -509,7 +527,7 @@ const changePassword = async (req, res, next) => {
 // @access  Public
 const googleAuth = async (req, res, next) => {
   try {
-    const { idToken, email, googleId, fullName, avatarUrl } = req.body;
+    const { idToken, email, googleId, fullName, avatarUrl, track } = req.body;
 
     let payload = null;
 
@@ -633,6 +651,7 @@ const googleAuth = async (req, res, next) => {
       });
     } else {
       isNewUser = true;
+      const trackId = await resolveOrCreateTrackId(track);
       // Create new active INTERN user
       user = await prisma.user.create({
         data: {
@@ -642,6 +661,7 @@ const googleAuth = async (req, res, next) => {
           googleId: payload.googleId,
           authProvider: 'GOOGLE',
           role: 'INTERN',
+          trackId,
           isVerified: true,
         },
         include: {

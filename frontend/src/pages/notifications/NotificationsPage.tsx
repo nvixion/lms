@@ -55,85 +55,20 @@ export const NotificationsPage: React.FC = () => {
     setErrorMessage('');
     try {
       const [notifRes, prefRes] = await Promise.all([
-        notificationService.getNotifications({ unreadOnly: false }).catch(() => ({
-          notifications: [
-            {
-              id: 'n1',
-              userId: 'usr_mock',
-              title: 'Lead Mentor Feedback: Token Governance Rubric',
-              message:
-                'Marcus Vance published detailed notes on your Token Governance architecture with an overall rubric score of 4.9/5.0.',
-              type: 'MENTOR_FEEDBACK',
-              isRead: false,
-              linkUrl: '/milestones',
-              createdAt: new Date(Date.now() - 25 * 60000).toISOString(),
-            },
-            {
-              id: 'n2',
-              userId: 'usr_mock',
-              title: 'Review Queue Update: Milestone 3.2 Achieved',
-              message:
-                'Your Figma tokens and typography spacing baseline submission has been verified and achieved.',
-              type: 'REVIEW_UPDATE',
-              isRead: false,
-              linkUrl: '/milestones',
-              createdAt: new Date(Date.now() - 75 * 60000).toISOString(),
-            },
-            {
-              id: 'n3',
-              userId: 'usr_mock',
-              title: 'Upcoming Sprint Deadline: Milestone 3.4',
-              message:
-                'Interactive LMS Component Library deliverable is due in 18 hours. Ensure branch is pushed to origin.',
-              type: 'UPCOMING_DEADLINE',
-              isRead: false,
-              linkUrl: '/learning',
-              createdAt: new Date(Date.now() - 4 * 3600000).toISOString(),
-            },
-            {
-              id: 'n4',
-              userId: 'usr_mock',
-              title: 'Overdue Milestone Alert: Capstone PRD Sign-off',
-              message:
-                'Sprint Cycle 05 PRD Sign-off checkpoint requires submission of your Google Docs or Notion PRD URL.',
-              type: 'OVERDUE_MILESTONE',
-              isRead: true,
-              linkUrl: '/capstone',
-              createdAt: new Date(Date.now() - 28 * 3600000).toISOString(),
-            },
-            {
-              id: 'n5',
-              userId: 'usr_mock',
-              title: 'Overdue Assessment Warning: WCAG 2.1 AA Spec',
-              message:
-                'Accessibility color contrast audit assessment for Sprint 04 is 2 days overdue.',
-              type: 'OVERDUE_ASSESSMENT',
-              isRead: true,
-              linkUrl: '/learning',
-              createdAt: new Date(Date.now() - 48 * 3600000).toISOString(),
-            },
-          ],
-          unreadCount: 3,
-          total: 5,
-        })),
-        notificationService.getPreferences().catch(() => ({
-          mentorFeedback: true,
-          reviewUpdates: true,
-          overdueAssessments: true,
-          overdueMilestones: true,
-          upcomingDeadlines: true,
-          emailDigest: true,
-        })),
+        notificationService.getNotifications({ unreadOnly: false }),
+        notificationService.getPreferences().catch(() => null),
       ]);
 
-      setNotifications(notifRes.notifications);
-      setUnreadCount(notifRes.unreadCount);
+      setNotifications(Array.isArray(notifRes?.notifications) ? notifRes.notifications : []);
+      setUnreadCount(notifRes?.unreadCount ?? 0);
       if (prefRes) {
         setPreferences(prefRes);
       }
     } catch (err: unknown) {
-      const errObj = err as { message?: string };
-      setErrorMessage(errObj.message || 'Failed to load notifications center.');
+      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setErrorMessage(
+        errObj.response?.data?.message || errObj.message || 'Failed to load notifications center.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -144,86 +79,21 @@ export const NotificationsPage: React.FC = () => {
     const fetchInitial = async () => {
       try {
         const [notifRes, prefRes] = await Promise.all([
-          notificationService.getNotifications({ unreadOnly: false }).catch(() => ({
-            notifications: [
-              {
-                id: 'n1',
-                userId: 'usr_mock',
-                title: 'Lead Mentor Feedback: Token Governance Rubric',
-                message:
-                  'Marcus Vance published detailed notes on your Token Governance architecture with an overall rubric score of 4.9/5.0.',
-                type: 'MENTOR_FEEDBACK',
-                isRead: false,
-                linkUrl: '/milestones',
-                createdAt: new Date(Date.now() - 25 * 60000).toISOString(),
-              },
-              {
-                id: 'n2',
-                userId: 'usr_mock',
-                title: 'Review Queue Update: Milestone 3.2 Achieved',
-                message:
-                  'Your Figma tokens and typography spacing baseline submission has been verified and achieved.',
-                type: 'REVIEW_UPDATE',
-                isRead: false,
-                linkUrl: '/milestones',
-                createdAt: new Date(Date.now() - 75 * 60000).toISOString(),
-              },
-              {
-                id: 'n3',
-                userId: 'usr_mock',
-                title: 'Upcoming Sprint Deadline: Milestone 3.4',
-                message:
-                  'Interactive LMS Component Library deliverable is due in 18 hours. Ensure branch is pushed to origin.',
-                type: 'UPCOMING_DEADLINE',
-                isRead: false,
-                linkUrl: '/learning',
-                createdAt: new Date(Date.now() - 4 * 3600000).toISOString(),
-              },
-              {
-                id: 'n4',
-                userId: 'usr_mock',
-                title: 'Overdue Milestone Alert: Capstone PRD Sign-off',
-                message:
-                  'Sprint Cycle 05 PRD Sign-off checkpoint requires submission of your Google Docs or Notion PRD URL.',
-                type: 'OVERDUE_MILESTONE',
-                isRead: true,
-                linkUrl: '/capstone',
-                createdAt: new Date(Date.now() - 28 * 3600000).toISOString(),
-              },
-              {
-                id: 'n5',
-                userId: 'usr_mock',
-                title: 'Overdue Assessment Warning: WCAG 2.1 AA Spec',
-                message:
-                  'Accessibility color contrast audit assessment for Sprint 04 is 2 days overdue.',
-                type: 'OVERDUE_ASSESSMENT',
-                isRead: true,
-                linkUrl: '/learning',
-                createdAt: new Date(Date.now() - 48 * 3600000).toISOString(),
-              },
-            ],
-            unreadCount: 3,
-            total: 5,
-          })),
-          notificationService.getPreferences().catch(() => ({
-            mentorFeedback: true,
-            reviewUpdates: true,
-            overdueAssessments: true,
-            overdueMilestones: true,
-            upcomingDeadlines: true,
-            emailDigest: true,
-          })),
+          notificationService.getNotifications({ unreadOnly: false }),
+          notificationService.getPreferences().catch(() => null),
         ]);
         if (!isMounted) return;
-        setNotifications(notifRes.notifications);
-        setUnreadCount(notifRes.unreadCount);
+        setNotifications(Array.isArray(notifRes?.notifications) ? notifRes.notifications : []);
+        setUnreadCount(notifRes?.unreadCount ?? 0);
         if (prefRes) {
           setPreferences(prefRes);
         }
       } catch (err: unknown) {
         if (!isMounted) return;
-        const errObj = err as { message?: string };
-        setErrorMessage(errObj.message || 'Failed to load notifications center.');
+        const errObj = err as { response?: { data?: { message?: string } }; message?: string };
+        setErrorMessage(
+          errObj.response?.data?.message || errObj.message || 'Failed to load notifications center.'
+        );
       } finally {
         if (isMounted) setIsLoading(false);
       }

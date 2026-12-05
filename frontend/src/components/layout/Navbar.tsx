@@ -36,12 +36,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleMobileMenu }) => {
 
   const trackDisplay = (() => {
     if (typeof user?.track === 'object' && user.track) {
-      return user.track.displayName || formatTrackLabel(user.track.name) || roleName;
+      return user.track.displayName || formatTrackLabel(user.track.name) || 'Unassigned Track';
     }
     if (typeof user?.track === 'string' && user.track) {
       return formatTrackLabel(user.track) || user.track;
     }
-    return roleName;
+    return 'Unassigned Track';
   })();
 
   const initials = displayName

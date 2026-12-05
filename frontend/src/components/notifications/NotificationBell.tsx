@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Bell,
   Check,
@@ -19,6 +19,7 @@ import { formatRelativeTime } from '../../utils/time';
 
 export const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -27,55 +28,11 @@ export const NotificationBell: React.FC = () => {
   const fetchRecentNotifications = useCallback(async () => {
     try {
       const res = await notificationService.getNotifications({ unreadOnly: false });
-      setNotifications(res.notifications.slice(0, 5));
-      setUnreadCount(res.unreadCount);
+      setNotifications(Array.isArray(res?.notifications) ? res.notifications.slice(0, 5) : []);
+      setUnreadCount(res?.unreadCount ?? 0);
     } catch {
-      // In offline/mock mode, provide realistic notifications so the UI is active
-      const now = Date.now();
-      const mockNotifications: Notification[] = [
-        {
-          id: 'n1',
-          userId: 'usr_mock',
-          title: 'Lead Mentor Feedback Ready',
-          message: 'Marcus Vance submitted rubric comments on your Token Architecture Milestone.',
-          type: 'MENTOR_FEEDBACK',
-          isRead: false,
-          linkUrl: '/milestones',
-          createdAt: new Date(now - 15 * 60000).toISOString(),
-        },
-        {
-          id: 'n2',
-          userId: 'usr_mock',
-          title: 'Review Queue Update: Approved',
-          message: 'Milestone 3.2: Manrope Typography & Spatial Baseline is marked ACHIEVED.',
-          type: 'REVIEW_UPDATE',
-          isRead: false,
-          linkUrl: '/milestones',
-          createdAt: new Date(now - 45 * 60000).toISOString(),
-        },
-        {
-          id: 'n3',
-          userId: 'usr_mock',
-          title: 'Upcoming Sprint Deadline',
-          message: 'Milestone 3.4 Intern Dashboard Prototype due tomorrow at 18:00 GMT.',
-          type: 'UPCOMING_DEADLINE',
-          isRead: false,
-          linkUrl: '/learning',
-          createdAt: new Date(now - 3 * 3600000).toISOString(),
-        },
-        {
-          id: 'n4',
-          userId: 'usr_mock',
-          title: 'Action Required: Overdue Milestone',
-          message: 'Sprint 04 Capstone PRD Sign-off is pending artifact URL attachment.',
-          type: 'OVERDUE_MILESTONE',
-          isRead: true,
-          linkUrl: '/capstone',
-          createdAt: new Date(now - 24 * 3600000).toISOString(),
-        },
-      ];
-      setNotifications(mockNotifications);
-      setUnreadCount(mockNotifications.filter((n) => !n.isRead).length);
+      setNotifications([]);
+      setUnreadCount(0);
     }
   }, []);
 
@@ -85,55 +42,12 @@ export const NotificationBell: React.FC = () => {
       try {
         const res = await notificationService.getNotifications({ unreadOnly: false });
         if (!isMounted) return;
-        setNotifications(res.notifications.slice(0, 5));
-        setUnreadCount(res.unreadCount);
+        setNotifications(Array.isArray(res?.notifications) ? res.notifications.slice(0, 5) : []);
+        setUnreadCount(res?.unreadCount ?? 0);
       } catch {
         if (!isMounted) return;
-        const now = Date.now();
-        const mockNotifications: Notification[] = [
-          {
-            id: 'n1',
-            userId: 'usr_mock',
-            title: 'Lead Mentor Feedback Ready',
-            message: 'Marcus Vance submitted rubric comments on your Token Architecture Milestone.',
-            type: 'MENTOR_FEEDBACK',
-            isRead: false,
-            linkUrl: '/milestones',
-            createdAt: new Date(now - 15 * 60000).toISOString(),
-          },
-          {
-            id: 'n2',
-            userId: 'usr_mock',
-            title: 'Review Queue Update: Approved',
-            message: 'Milestone 3.2: Manrope Typography & Spatial Baseline is marked ACHIEVED.',
-            type: 'REVIEW_UPDATE',
-            isRead: false,
-            linkUrl: '/milestones',
-            createdAt: new Date(now - 45 * 60000).toISOString(),
-          },
-          {
-            id: 'n3',
-            userId: 'usr_mock',
-            title: 'Upcoming Sprint Deadline',
-            message: 'Milestone 3.4 Intern Dashboard Prototype due tomorrow at 18:00 GMT.',
-            type: 'UPCOMING_DEADLINE',
-            isRead: false,
-            linkUrl: '/learning',
-            createdAt: new Date(now - 3 * 3600000).toISOString(),
-          },
-          {
-            id: 'n4',
-            userId: 'usr_mock',
-            title: 'Action Required: Overdue Milestone',
-            message: 'Sprint 04 Capstone PRD Sign-off is pending artifact URL attachment.',
-            type: 'OVERDUE_MILESTONE',
-            isRead: true,
-            linkUrl: '/capstone',
-            createdAt: new Date(now - 24 * 3600000).toISOString(),
-          },
-        ];
-        setNotifications(mockNotifications);
-        setUnreadCount(mockNotifications.filter((n) => !n.isRead).length);
+        setNotifications([]);
+        setUnreadCount(0);
       }
     };
 
@@ -146,7 +60,7 @@ export const NotificationBell: React.FC = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [fetchRecentNotifications]);
+  }, [fetchRecentNotifications, location.pathname]);
 
   // Click outside to close
   useEffect(() => {

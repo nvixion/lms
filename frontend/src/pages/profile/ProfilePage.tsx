@@ -122,9 +122,9 @@ export const ProfilePage: React.FC = () => {
   };
 
   const trackDisplay = (() => {
-    if (!user?.track) return user?.role || 'Academy Member';
+    if (!user?.track) return 'Unassigned Track';
     if (typeof user.track === 'object') {
-      return user.track.displayName || formatTrackLabel(user.track.name) || user?.role || 'Academy Member';
+      return user.track.displayName || formatTrackLabel(user.track.name) || 'Unassigned Track';
     }
     return formatTrackLabel(user.track) || user.track;
   })();

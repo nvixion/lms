@@ -1,6 +1,7 @@
 const { prisma } = require('../config/db');
 const AppError = require('../utils/AppError');
 const { checkLessonAccess } = require('../services/unlock.service');
+const { createNotification } = require('../services/notification.service');
 
 // @desc    List lessons (filterable by moduleId or search) with user completion status
 // @route   GET /api/lessons
@@ -159,10 +160,15 @@ const getLessonById = async (req, res, next) => {
 // @access  Private (MANAGE_CURRICULUM)
 const createLesson = async (req, res, next) => {
   try {
-    const { title, content, resourceUrl, order, durationMins, type, moduleId } = req.body;
+    const { title, content, resourceUrl, videoUrl, attachmentUrl, isPublished, order, durationMins, type, moduleId } = req.body;
 
     const moduleRecord = await prisma.module.findUnique({
       where: { id: moduleId },
+      include: {
+        learningPath: {
+          select: { id: true, trackId: true },
+        },
+      },
     });
     if (!moduleRecord) {
       throw new AppError(`Module with id ${moduleId} does not exist.`, 404);
@@ -173,6 +179,9 @@ const createLesson = async (req, res, next) => {
         title,
         content,
         resourceUrl: resourceUrl || null,
+        videoUrl: videoUrl || null,
+        attachmentUrl: attachmentUrl || null,
+        isPublished: isPublished !== undefined ? isPublished : true,
         order,
         durationMins: durationMins || 15,
         type: type || 'READING',
@@ -182,6 +191,40 @@ const createLesson = async (req, res, next) => {
         module: true,
       },
     });
+
+    // Notify enrolled interns in the track if published, and confirm to creator
+    if (lesson.isPublished !== false) {
+      const trackId = moduleRecord.learningPath?.trackId;
+      if (trackId) {
+        const trackInterns = await prisma.user.findMany({
+          where: { role: 'INTERN', trackId },
+          select: { id: true },
+        });
+        await Promise.all(
+          trackInterns.map((intern) =>
+            createNotification({
+              userId: intern.id,
+              type: 'REVIEW_UPDATE',
+              title: `New Lesson Published: ${lesson.title}`,
+              message: `A new lesson "${lesson.title}" has been added to ${moduleRecord.title}.`,
+              link: `/learning/lessons/${lesson.id}`,
+              metadata: { lessonId: lesson.id, moduleId: moduleRecord.id },
+            })
+          )
+        );
+      }
+
+      if (req.user?.id) {
+        await createNotification({
+          userId: req.user.id,
+          type: 'REVIEW_UPDATE',
+          title: `Lesson Published: ${lesson.title}`,
+          message: `Your lesson "${lesson.title}" is now live in ${moduleRecord.title}.`,
+          link: `/learning/lessons/${lesson.id}`,
+          metadata: { lessonId: lesson.id, moduleId: moduleRecord.id },
+        });
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -418,6 +461,27 @@ const completeLesson = async (req, res, next) => {
     const lpCompletedCount = allLpLessonIds.filter((lid) => completedSet.has(lid)).length;
     const lpPercentage =
       lpTotalCount > 0 ? Math.round((lpCompletedCount / lpTotalCount) * 100) : 0;
+
+    // Create persisted progress notification when lesson or module is completed
+    if (targetCompleted) {
+      await createNotification({
+        userId: req.user.id,
+        type: 'REVIEW_UPDATE',
+        title: isModuleCompleted
+          ? `Module Completed: ${lesson.module.title}`
+          : `Lesson Completed: ${lesson.title}`,
+        message: isModuleCompleted
+          ? `Congratulations! You completed 100% of "${lesson.module.title}" (${moduleCompletedCount}/${moduleTotalCount} lessons).`
+          : `You completed "${lesson.title}" (${moduleCompletedCount}/${moduleTotalCount} lessons in ${lesson.module.title}).`,
+        link: isModuleCompleted ? '/learning' : `/learning/lessons/${lesson.id}`,
+        metadata: {
+          lessonId: lesson.id,
+          moduleId: lesson.moduleId,
+          isModuleCompleted,
+          modulePercentage,
+        },
+      });
+    }
 
     res.status(200).json({
       success: true,
