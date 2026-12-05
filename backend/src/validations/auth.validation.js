@@ -22,8 +22,9 @@ const registerSchema = {
       .enum(['UI_UX', 'FRONTEND', 'BACKEND'], {
         errorMap: () => ({ message: 'Track must be one of: UI_UX, FRONTEND, BACKEND' }),
       })
+      .nullable()
       .optional(),
-    cohort: z.string().trim().optional(),
+    cohort: z.string().trim().nullable().optional(),
   }),
 };
 

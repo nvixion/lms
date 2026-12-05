@@ -11,6 +11,7 @@ const {
   changePassword,
   googleAuth,
 } = require('../controllers/auth.controller');
+const { getMe } = require('../controllers/user.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
 const {
@@ -35,6 +36,7 @@ const optionalAuthenticate = (req, res, next) => {
 
 router.post('/register', validate(registerSchema), register);
 router.post('/login', validate(loginSchema), login);
+router.get('/me', authenticate, getMe);
 router.post('/google', validate(googleAuthSchema), googleAuth);
 router.post('/refresh', validate(refreshSchema), refresh);
 router.post('/logout', optionalAuthenticate, validate(logoutSchema), logout);

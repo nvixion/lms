@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Plus,
   X,
-  Zap,
 } from 'lucide-react';
 import { userService } from '../../services/user.service';
 import { learningService, milestoneService, assessmentService } from '../../services';
@@ -40,29 +39,16 @@ const FigmaIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) 
 export const ProfilePage: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
-  const [bio, setBio] = useState(
-    user?.bio ||
-      "Junior Fellow specializing in high-frequency React 19 applications, virtualized data grids, and WebGL canvas pipelines. Focused on concurrent state scheduling, sub-16ms layout rendering, and declarative interface telemetry for telemetry-heavy mission critical control surfaces."
-  );
+  const [bio, setBio] = useState(user?.bio || '');
   const [skills, setSkills] = useState<string[]>(
-    user?.skills && user.skills.length > 0
-      ? user.skills
-      : ['React 19', 'TypeScript', 'INP Optimization', 'Zustand', 'Tailwind CSS', 'WAI-ARIA', 'Vitest']
+    Array.isArray(user?.skills) ? user.skills : []
   );
   const [newSkill, setNewSkill] = useState('');
-  const [githubUrl, setGithubUrl] = useState(
-    user?.portfolioLinks?.[0] || 'https://github.com/elena-rostova'
-  );
-  const [linkedinUrl, setLinkedinUrl] = useState(
-    user?.portfolioLinks?.[1] || 'https://linkedin.com/in/elena-rostova'
-  );
-  const [websiteUrl, setWebsiteUrl] = useState(
-    user?.portfolioLinks?.[2] || 'https://rostova.dev'
-  );
-  const [figmaUrl, setFigmaUrl] = useState(
-    user?.portfolioLinks?.[3] || 'https://figma.com/@elena_ux'
-  );
-  const [university, setUniversity] = useState("Stanford University • B.S. CS '26");
+  const [githubUrl, setGithubUrl] = useState(user?.portfolioLinks?.[0] || '');
+  const [linkedinUrl, setLinkedinUrl] = useState(user?.portfolioLinks?.[1] || '');
+  const [websiteUrl, setWebsiteUrl] = useState(user?.portfolioLinks?.[2] || '');
+  const [figmaUrl, setFigmaUrl] = useState(user?.portfolioLinks?.[3] || '');
+  const [university, setUniversity] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -76,6 +62,9 @@ export const ProfilePage: React.FC = () => {
   const [progressPct, setProgressPct] = useState<number>(0);
   const [milestonesDone, setMilestonesDone] = useState<number>(0);
   const [milestonesTotal, setMilestonesTotal] = useState<number>(0);
+  const [achievedMilestoneBadges, setAchievedMilestoneBadges] = useState<
+    Array<{ id: string; title: string }>
+  >([]);
   const [pendingMilestoneReviews, setPendingMilestoneReviews] = useState<number>(0);
   const [pendingAssessmentReviews, setPendingAssessmentReviews] = useState<number>(0);
 
@@ -102,9 +91,13 @@ export const ProfilePage: React.FC = () => {
           setProgressPct(prog.progressPercentage || 0);
         }
         const safeMilestones = Array.isArray(milestones) ? milestones : [];
+        const achieved = safeMilestones.filter(
+          (m) => m.status === 'ACHIEVED' || m.completed
+        );
         setMilestonesTotal(safeMilestones.length);
-        setMilestonesDone(
-          safeMilestones.filter((m) => m.status === 'ACHIEVED' || m.completed).length
+        setMilestonesDone(achieved.length);
+        setAchievedMilestoneBadges(
+          achieved.map((m) => ({ id: m.id, title: m.title }))
         );
       }
     };
@@ -226,7 +219,7 @@ export const ProfilePage: React.FC = () => {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-brand-neutral-dark tracking-tight">
-                    {user?.fullName || 'Elena Rostova'}
+                    {user?.fullName || 'Academy Member'}
                   </h1>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-purple/10 text-brand-purple border border-brand-purple/20">
                     {user?.role === 'MENTOR'
@@ -369,9 +362,15 @@ export const ProfilePage: React.FC = () => {
                 Active Track
               </Badge>
             </div>
-            <p className="text-sm text-gray-600 leading-relaxed mt-4 whitespace-pre-line">
-              {bio}
-            </p>
+            {bio ? (
+              <p className="text-sm text-gray-600 leading-relaxed mt-4 whitespace-pre-line">
+                {bio}
+              </p>
+            ) : (
+              <p className="text-sm text-gray-400 italic mt-4">
+                No bio added yet. Click Toggle Edit Mode to add your bio.
+              </p>
+            )}
 
             <div className="mt-6 pt-5 border-t border-gray-100 space-y-3">
               <div>
@@ -380,7 +379,7 @@ export const ProfilePage: React.FC = () => {
                 </p>
                 <p className="text-sm font-semibold text-brand-neutral-dark mt-0.5 flex items-center">
                   <GraduationCap className="w-4 h-4 mr-1.5 text-gray-400 shrink-0" />
-                  {university}
+                  {university || 'Not specified'}
                 </p>
               </div>
 
@@ -409,14 +408,18 @@ export const ProfilePage: React.FC = () => {
               Core Competencies
             </h3>
             <div className="flex flex-wrap gap-2 mt-4">
-              {skills.map((skill, index) => (
-                <span
-                  key={index}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-50 border border-gray-200 text-brand-neutral-dark hover:border-brand-purple/40 transition-colors"
-                >
-                  {skill}
-                </span>
-              ))}
+              {skills.length > 0 ? (
+                skills.map((skill, index) => (
+                  <span
+                    key={index}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-50 border border-gray-200 text-brand-neutral-dark hover:border-brand-purple/40 transition-colors"
+                  >
+                    {skill}
+                  </span>
+                ))
+              ) : (
+                <p className="text-xs text-gray-400 italic">No skills added yet.</p>
+              )}
             </div>
           </Card>
 
@@ -426,6 +429,9 @@ export const ProfilePage: React.FC = () => {
               Verified Endpoints
             </h3>
             <div className="space-y-2.5 mt-4">
+              {!githubUrl && !linkedinUrl && !websiteUrl && !figmaUrl && (
+                <p className="text-xs text-gray-400 italic">No portfolio links added yet.</p>
+              )}
               {githubUrl && (
                 <a
                   href={githubUrl}
@@ -485,46 +491,36 @@ export const ProfilePage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Milestone Recognitions */}
-          <Card className="p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-neutral-dark">
-                Milestone Recognitions
-              </h3>
-              <span className="text-[11px] font-bold text-brand-purple">3 Badges Earned</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-              <div className="p-3 rounded-xl bg-purple-50 border border-purple-200/60 text-center">
-                <div className="w-8 h-8 mx-auto rounded-lg bg-brand-purple text-white flex items-center justify-center shadow-sm mb-2">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-brand-neutral-dark leading-tight">
-                  Sub-100ms INP Hero
-                </p>
-                <p className="text-[10px] text-gray-500 mt-1">Achieved M-04</p>
+          {/* Milestone Recognitions (Interns only, shown when badges are earned) */}
+          {!isStaff && achievedMilestoneBadges.length > 0 && (
+            <Card className="p-6">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-neutral-dark">
+                  Milestone Recognitions
+                </h3>
+                <span className="text-[11px] font-bold text-brand-purple">
+                  {achievedMilestoneBadges.length}{' '}
+                  {achievedMilestoneBadges.length === 1 ? 'Badge Earned' : 'Badges Earned'}
+                </span>
               </div>
-
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/60 text-center">
-                <div className="w-8 h-8 mx-auto rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm mb-2">
-                  <Award className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-brand-neutral-dark leading-tight">
-                  Concurrency Master
-                </p>
-                <p className="text-[10px] text-gray-500 mt-1">Achieved M-07</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                {achievedMilestoneBadges.slice(0, 6).map((badge) => (
+                  <div
+                    key={badge.id}
+                    className="p-3 rounded-xl bg-purple-50 border border-purple-200/60 text-center"
+                  >
+                    <div className="w-8 h-8 mx-auto rounded-lg bg-brand-purple text-white flex items-center justify-center shadow-sm mb-2">
+                      <Award className="w-4 h-4" />
+                    </div>
+                    <p className="text-xs font-bold text-brand-neutral-dark leading-tight line-clamp-2">
+                      {badge.title}
+                    </p>
+                    <p className="text-[10px] text-emerald-700 font-semibold mt-1">Achieved</p>
+                  </div>
+                ))}
               </div>
-
-              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200/60 text-center">
-                <div className="w-8 h-8 mx-auto rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm mb-2">
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-                <p className="text-xs font-bold text-brand-neutral-dark leading-tight">
-                  Zero-Defect Code
-                </p>
-                <p className="text-[10px] text-gray-500 mt-1">Sprint Cycle 03</p>
-              </div>
-            </div>
-          </Card>
+            </Card>
+          )}
         </div>
 
         {/* Figma 69:1714: RIGHT COLUMN: Interactive Profile Edit Showcase Form (7 Columns) */}
@@ -768,7 +764,7 @@ export const ProfilePage: React.FC = () => {
                       <input
                         type="email"
                         disabled
-                        value={user?.email || 'erostova@stanford.edu'}
+                        value={user?.email || ''}
                         className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-600 text-sm cursor-not-allowed font-medium"
                       />
                       <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
